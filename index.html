@@ -1,0 +1,694 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Sudoku for Bubu</title>
+<meta name="description" content="A little Sudoku game, made as a gift.">
+<meta name="theme-color" content="#faf6f0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#17151a" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Sudoku">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  /* ============ Theme tokens ============ */
+  :root {
+    --bg: #faf6f0;
+    --surface: #ffffff;
+    --ink: #2b2622;
+    --muted: #8a8079;
+    --thin: #ddd4c9;
+    --thick: #3a332e;
+    --peer: #f3ede5;
+    --same: #e3ebfb;
+    --sel: #c8d9fb;
+    --entry: #2f63d0;
+    --error: #d23c3c;
+    --error-bg: #fde6e6;
+    --accent: #e0577a;
+    --accent-ink: #ffffff;
+    --btn: #f1ebe3;
+    --btn-active: #e6ded3;
+    --shadow: 0 10px 30px rgba(60, 40, 20, .12);
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #17151a;
+      --surface: #221f26;
+      --ink: #f1ece6;
+      --muted: #9a938c;
+      --thin: #3a3540;
+      --thick: #cfc8c0;
+      --peer: #2a2630;
+      --same: #26334d;
+      --sel: #31508a;
+      --entry: #8fb5ff;
+      --error: #ff7d7d;
+      --error-bg: #42232a;
+      --accent: #f07193;
+      --accent-ink: #1a1013;
+      --btn: #2a2630;
+      --btn-active: #36313d;
+      --shadow: 0 10px 30px rgba(0, 0, 0, .45);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #17151a; --surface: #221f26; --ink: #f1ece6; --muted: #9a938c;
+    --thin: #3a3540; --thick: #cfc8c0; --peer: #2a2630; --same: #26334d;
+    --sel: #31508a; --entry: #8fb5ff; --error: #ff7d7d; --error-bg: #42232a;
+    --accent: #f07193; --accent-ink: #1a1013; --btn: #2a2630; --btn-active: #36313d;
+    --shadow: 0 10px 30px rgba(0, 0, 0, .45);
+    color-scheme: dark;
+  }
+
+  /* ============ Base ============ */
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "Segoe UI", Roboto, sans-serif;
+    -webkit-user-select: none; user-select: none;
+    -webkit-touch-callout: none;
+    touch-action: manipulation;
+    overscroll-behavior: none;
+  }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; padding: 0; }
+  button:focus-visible { outline: 2px solid var(--entry); outline-offset: 2px; }
+
+  .app {
+    --size: min(calc(100vw - 24px), 500px, calc(100dvh - 300px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+    min-height: 100%;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 14px;
+    padding: calc(env(safe-area-inset-top) + 12px) 12px calc(env(safe-area-inset-bottom) + 16px);
+  }
+  .app > * { width: var(--size); min-width: 288px; }
+
+  /* ============ Header ============ */
+  header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .title { display: flex; flex-direction: column; line-height: 1.1; }
+  .title h1 { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -.02em; }
+  .title h1 span { color: var(--accent); }
+  .title small { color: var(--muted); font-size: 13px; font-weight: 500; margin-top: 2px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: var(--btn); border-radius: 999px; padding: 8px 14px;
+    font-weight: 600; font-size: 15px;
+  }
+  .pill:active { background: var(--btn-active); }
+  .pill.primary { background: var(--accent); color: var(--accent-ink); }
+  .pill svg { width: 16px; height: 16px; }
+
+  .status { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 14px; font-weight: 600; }
+  .status .timer { font-variant-numeric: tabular-nums; color: var(--ink); display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 8px; }
+  .status .timer:active { background: var(--btn); }
+  .status .timer svg { width: 14px; height: 14px; }
+
+  /* ============ Board ============ */
+  .board-wrap { position: relative; height: var(--size); min-height: 288px; }
+  .board {
+    display: grid; grid-template-columns: repeat(9, 1fr); grid-template-rows: repeat(9, 1fr);
+    width: 100%; height: 100%;
+    border: 2.5px solid var(--thick); border-radius: 10px; overflow: hidden;
+    background: var(--surface); box-shadow: var(--shadow);
+  }
+  .cell {
+    position: relative; display: flex; align-items: center; justify-content: center;
+    border-right: 1px solid var(--thin); border-bottom: 1px solid var(--thin);
+    font-size: calc(var(--size) / 9 * .56); font-weight: 500;
+    color: var(--entry);
+    transition: background-color .12s;
+  }
+  .cell:nth-child(9n) { border-right: 0; }
+  .cell:nth-child(9n+3), .cell:nth-child(9n+6) { border-right: 2px solid var(--thick); }
+  .cell.rb { border-bottom: 2px solid var(--thick); }
+  .cell.lr { border-bottom: 0; }
+  .cell.given { color: var(--ink); font-weight: 650; }
+  .cell.peer { background: var(--peer); }
+  .cell.same { background: var(--same); }
+  .cell.sel { background: var(--sel); }
+  .cell.wrong { color: var(--error); }
+  .cell.wrong:not(.sel) { background: var(--error-bg); }
+  .cell.pop { animation: pop .25s ease-out; }
+  @keyframes pop { 0% { transform: scale(.6); } 70% { transform: scale(1.12); } 100% { transform: scale(1); } }
+  .notes {
+    position: absolute; inset: 2px; display: grid;
+    grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr);
+    font-size: calc(var(--size) / 9 * .25); font-weight: 600; color: var(--muted);
+  }
+  .notes span { display: flex; align-items: center; justify-content: center; border-radius: 3px; }
+  .notes span.hit { color: var(--entry); background: var(--same); }
+
+  .paused {
+    position: absolute; inset: 0; display: none; flex-direction: column; gap: 14px;
+    align-items: center; justify-content: center;
+    background: var(--surface); border: 2.5px solid var(--thick); border-radius: 10px;
+    font-weight: 700; font-size: 20px;
+  }
+  .paused.show { display: flex; }
+
+  /* ============ Tools & number pad ============ */
+  .tools { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .tool {
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    padding: 8px 0; border-radius: 12px; color: var(--muted); font-size: 12px; font-weight: 600;
+    position: relative;
+  }
+  .tool:active { background: var(--btn); }
+  .tool svg { width: 26px; height: 26px; color: var(--ink); }
+  .tool .badge {
+    position: absolute; top: 2px; left: calc(50% + 8px);
+    background: var(--muted); color: var(--bg); font-size: 10px; font-weight: 800;
+    border-radius: 999px; padding: 1px 6px;
+  }
+  .tool.on .badge { background: var(--accent); color: var(--accent-ink); }
+  .tool.on svg { color: var(--accent); }
+
+  .pad { display: grid; grid-template-columns: repeat(9, 1fr); gap: 5px; }
+  .num {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    aspect-ratio: 3 / 4; max-height: 72px;
+    background: var(--btn); border-radius: 10px;
+    font-size: clamp(22px, calc(var(--size) / 14), 32px); font-weight: 600; color: var(--entry);
+  }
+  .num small { font-size: 11px; color: var(--muted); font-weight: 600; margin-top: -2px; }
+  .num:active { background: var(--btn-active); transform: scale(.96); }
+  .num.done { visibility: hidden; }
+
+  /* ============ Overlays ============ */
+  .overlay {
+    position: fixed; inset: 0; z-index: 10;
+    display: flex; align-items: center; justify-content: center; padding: 16px;
+    background: rgba(20, 14, 10, .45); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+    opacity: 0; pointer-events: none; transition: opacity .2s;
+  }
+  .overlay.show { opacity: 1; pointer-events: auto; }
+  .card {
+    width: min(380px, 100%); background: var(--surface); border-radius: 20px; padding: 24px;
+    box-shadow: var(--shadow); text-align: center;
+    transform: translateY(12px) scale(.98); transition: transform .2s;
+  }
+  .overlay.show .card { transform: none; }
+  .card h2 { margin: 0 0 6px; font-size: 24px; letter-spacing: -.01em; }
+  .card p { margin: 0 0 16px; color: var(--muted); line-height: 1.45; }
+  .card .gift { font-size: 48px; line-height: 1; margin-bottom: 10px; }
+  .card .message { color: var(--ink); white-space: pre-line; }
+  .card .stats { display: flex; justify-content: center; gap: 22px; margin: 4px 0 18px; }
+  .card .stats div { display: flex; flex-direction: column; }
+  .card .stats b { font-size: 20px; font-variant-numeric: tabular-nums; }
+  .card .stats span { font-size: 12px; color: var(--muted); font-weight: 600; }
+  .choices { display: grid; gap: 8px; }
+  .choice {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 14px 16px; border-radius: 12px; background: var(--btn); font-weight: 650; font-size: 17px;
+  }
+  .choice:active { background: var(--btn-active); }
+  .choice span { color: var(--muted); font-size: 13px; font-weight: 600; }
+  .choice.current { outline: 2px solid var(--accent); }
+  .cta { width: 100%; padding: 14px; border-radius: 12px; background: var(--accent); color: var(--accent-ink); font-weight: 700; font-size: 17px; }
+  .cta:active { filter: brightness(.95); }
+  .link { margin-top: 12px; color: var(--muted); font-weight: 600; font-size: 15px; padding: 6px 10px; }
+
+  .confetti { position: fixed; inset: 0; pointer-events: none; z-index: 20; overflow: hidden; }
+  .confetti i {
+    position: absolute; top: -12px; width: 8px; height: 14px; border-radius: 2px;
+    animation: fall linear forwards;
+  }
+  @keyframes fall { to { transform: translate3d(var(--dx), 105vh, 0) rotate(var(--rot)); } }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cell.pop, .confetti { animation: none; display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="title">
+      <h1>Sudoku <span>♥</span></h1>
+      <small id="subtitle"></small>
+    </div>
+    <button class="pill primary" id="newBtn" aria-label="New game">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      New
+    </button>
+  </header>
+
+  <div class="status">
+    <span id="diffLabel">Easy</span>
+    <span id="mistakes">Mistakes: 0</span>
+    <button class="timer" id="timerBtn" aria-label="Pause">
+      <span id="timer">0:00</span>
+      <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+    </button>
+  </div>
+
+  <div class="board-wrap">
+    <div class="board" id="board" role="grid" aria-label="Sudoku board"></div>
+    <div class="paused" id="paused">
+      Paused
+      <button class="pill primary" id="resumeBtn">Resume</button>
+    </div>
+  </div>
+
+  <div class="tools">
+    <button class="tool" id="undoBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+      Undo
+    </button>
+    <button class="tool" id="eraseBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3a1 1 0 0 1 0-1.4l10-10a1 1 0 0 1 1.4 0l5.6 5.6a1 1 0 0 1 0 1.4L11 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>
+      Erase
+    </button>
+    <button class="tool" id="notesBtn" aria-pressed="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+      <span class="badge" id="notesBadge">OFF</span>
+      Notes
+    </button>
+    <button class="tool" id="hintBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2Z"/></svg>
+      Hint
+    </button>
+  </div>
+
+  <div class="pad" id="pad"></div>
+</div>
+
+<!-- New game -->
+<div class="overlay" id="newOverlay">
+  <div class="card">
+    <h2>New game</h2>
+    <p>Pick a difficulty.</p>
+    <div class="choices" id="choices"></div>
+    <button class="link" data-close>Cancel</button>
+  </div>
+</div>
+
+<!-- Welcome / gift card -->
+<div class="overlay" id="welcomeOverlay">
+  <div class="card">
+    <div class="gift">🎁</div>
+    <h2 id="welcomeTitle"></h2>
+    <p class="message" id="welcomeMsg"></p>
+    <button class="cta" data-close>Let's play</button>
+  </div>
+</div>
+
+<!-- Win -->
+<div class="overlay" id="winOverlay">
+  <div class="card">
+    <div class="gift">🎉</div>
+    <h2>Solved!</h2>
+    <p id="winMsg"></p>
+    <div class="stats">
+      <div><b id="winTime">0:00</b><span>TIME</span></div>
+      <div><b id="winMistakes">0</b><span>MISTAKES</span></div>
+      <div><b id="winHints">0</b><span>HINTS</span></div>
+    </div>
+    <button class="cta" id="winNew">Play another</button>
+  </div>
+</div>
+
+<script>
+/* ================================================================
+   PERSONALIZE THE GIFT HERE ✏️
+   ================================================================ */
+const GIFT = {
+  to: "Bubu",
+  from: "",            // e.g. "Alex" — shown as "— Alex" under the message
+  welcome: "I made this little Sudoku game just for you.\nIt works offline, saves your progress, and never runs out of puzzles.\n\nEnjoy! ♥",
+  winLines: [
+    "Brilliant, {to}! 🧠",
+    "Too easy for you, {to}!",
+    "Another one solved. You're on fire 🔥",
+    "Look at you go, {to}!",
+    "Genius move, {to}. ✨",
+  ],
+};
+
+/* ================================================================
+   Sudoku engine
+   ================================================================ */
+const ROW = [], COL = [], BOX = [], PEERS = [];
+for (let i = 0; i < 81; i++) {
+  ROW[i] = (i / 9) | 0; COL[i] = i % 9;
+  BOX[i] = ((ROW[i] / 3) | 0) * 3 + ((COL[i] / 3) | 0);
+}
+for (let i = 0; i < 81; i++) {
+  PEERS[i] = [];
+  for (let j = 0; j < 81; j++)
+    if (j !== i && (ROW[j] === ROW[i] || COL[j] === COL[i] || BOX[j] === BOX[i])) PEERS[i].push(j);
+}
+
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+function popcount(m) { let n = 0; while (m) { m &= m - 1; n++; } return n; }
+
+/** Backtracking solver with "fewest candidates first". Returns {count, sol}. */
+function search(grid, limit, randomize) {
+  const g = grid.slice(), row = new Int32Array(9), col = new Int32Array(9), box = new Int32Array(9);
+  for (let i = 0; i < 81; i++) {
+    const v = g[i]; if (!v) continue;
+    const bit = 1 << v;
+    if ((row[ROW[i]] | col[COL[i]] | box[BOX[i]]) & bit) return { count: 0, sol: null };
+    row[ROW[i]] |= bit; col[COL[i]] |= bit; box[BOX[i]] |= bit;
+  }
+  let count = 0, sol = null;
+  (function rec() {
+    let best = -1, bestMask = 0, bestN = 10;
+    for (let i = 0; i < 81; i++) {
+      if (g[i]) continue;
+      const m = ~(row[ROW[i]] | col[COL[i]] | box[BOX[i]]) & 0x3FE;
+      const n = popcount(m);
+      if (n < bestN) { bestN = n; best = i; bestMask = m; if (n === 0) return; }
+    }
+    if (best < 0) { count++; if (!sol) sol = g.slice(); return; }
+    const digits = [];
+    for (let d = 1; d <= 9; d++) if (bestMask & (1 << d)) digits.push(d);
+    if (randomize) shuffle(digits);
+    const r = ROW[best], c = COL[best], b = BOX[best];
+    for (const d of digits) {
+      const bit = 1 << d;
+      g[best] = d; row[r] |= bit; col[c] |= bit; box[b] |= bit;
+      rec();
+      g[best] = 0; row[r] &= ~bit; col[c] &= ~bit; box[b] &= ~bit;
+      if (count >= limit) return;
+    }
+  })();
+  return { count, sol };
+}
+
+const DIFFS = {
+  easy:   { label: "Easy",   clues: 42, blurb: "Relaxed warm-up" },
+  medium: { label: "Medium", clues: 34, blurb: "A bit of thinking" },
+  hard:   { label: "Hard",   clues: 28, blurb: "Bring coffee ☕" },
+  expert: { label: "Expert", clues: 24, blurb: "For true masters" },
+};
+
+/** Generate a puzzle with a unique solution, removing clues in symmetric pairs. */
+function generate(diff) {
+  // Try a few times and keep the attempt that got closest to the target clue count.
+  let best = null;
+  for (let t = 0; t < 12; t++) {
+    const g = generateOnce(DIFFS[diff].clues);
+    if (!best || g.clues < best.clues) best = g;
+    if (best.clues <= DIFFS[diff].clues) break;
+  }
+  return best;
+}
+function generateOnce(target) {
+  const solution = search(new Array(81).fill(0), 1, true).sol;
+  const puzzle = solution.slice();
+  let clues = 81;
+  for (const i of shuffle([...Array(41).keys()])) {
+    if (clues <= target) break;
+    const j = 80 - i;
+    const a = puzzle[i], b = puzzle[j];
+    puzzle[i] = 0; puzzle[j] = 0;
+    if (search(puzzle, 2, false).count === 1) clues -= (i === j ? 1 : 2);
+    else { puzzle[i] = a; puzzle[j] = b; }
+  }
+  return { puzzle, solution, clues };
+}
+
+/* ================================================================
+   Game state
+   ================================================================ */
+const STORE_KEY = "sudoku4bubu.v1";
+let S = null;            // persisted game state
+let history = [];        // undo stack (not persisted)
+let notesMode = false;
+let paused = false;
+
+function store(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
+function load(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } }
+
+function newGame(diff) {
+  const { puzzle, solution } = generate(diff);
+  S = {
+    diff, puzzle, solution,
+    values: puzzle.slice(), notes: new Array(81).fill(0),
+    elapsed: 0, mistakes: 0, hints: 0, done: false,
+    sel: puzzle.indexOf(0),
+  };
+  history = [];
+  paused = false;
+  save(); render();
+}
+function save() { store(STORE_KEY, S); }
+function snapshot() { history.push({ values: S.values.slice(), notes: S.notes.slice() }); if (history.length > 300) history.shift(); }
+const editable = i => i >= 0 && !S.puzzle[i] && !S.done;
+
+function clearPeerNotes(i, d) { const bit = 1 << d; for (const j of PEERS[i]) S.notes[j] &= ~bit; }
+
+let popCell = -1;
+function input(d) {
+  const i = S.sel;
+  if (!editable(i) || paused) return;
+  if (notesMode && !S.values[i]) {
+    snapshot();
+    S.notes[i] ^= 1 << d;
+  } else {
+    if (S.values[i] === d) return;
+    snapshot();
+    S.values[i] = d; S.notes[i] = 0;
+    if (d !== S.solution[i]) { S.mistakes++; buzz(); }
+    else { clearPeerNotes(i, d); popCell = i; }
+  }
+  afterMove();
+}
+function erase() {
+  const i = S.sel;
+  if (!editable(i) || paused || (!S.values[i] && !S.notes[i])) return;
+  snapshot();
+  S.values[i] = 0; S.notes[i] = 0;
+  afterMove();
+}
+function undo() {
+  if (!history.length || S.done || paused) return;
+  const h = history.pop();
+  S.values = h.values; S.notes = h.notes;
+  afterMove();
+}
+function hint() {
+  if (S.done || paused) return;
+  let i = S.sel;
+  if (!editable(i) || S.values[i] === S.solution[i]) {
+    const open = [];
+    for (let k = 0; k < 81; k++) if (S.values[k] !== S.solution[k]) open.push(k);
+    if (!open.length) return;
+    i = open[(Math.random() * open.length) | 0];
+  }
+  snapshot();
+  S.sel = i;
+  S.values[i] = S.solution[i]; S.notes[i] = 0;
+  clearPeerNotes(i, S.values[i]);
+  S.hints++; popCell = i;
+  afterMove();
+}
+function afterMove() {
+  if (S.values.every((v, k) => v === S.solution[k])) {
+    S.done = true;
+    save(); render();
+    setTimeout(win, 350);
+    return;
+  }
+  save(); render();
+}
+function buzz() { try { navigator.vibrate && navigator.vibrate(40); } catch (e) {} }
+
+/* ================================================================
+   Rendering
+   ================================================================ */
+const $ = id => document.getElementById(id);
+const boardEl = $("board"), padEl = $("pad");
+const cells = [], padBtns = [];
+
+for (let i = 0; i < 81; i++) {
+  const c = document.createElement("div");
+  c.className = "cell" + (ROW[i] === 2 || ROW[i] === 5 ? " rb" : "") + (ROW[i] === 8 ? " lr" : "");
+  c.setAttribute("role", "gridcell");
+  c.addEventListener("pointerdown", e => { e.preventDefault(); if (!paused) { S.sel = i; render(); } });
+  boardEl.appendChild(c); cells.push(c);
+}
+for (let d = 1; d <= 9; d++) {
+  const b = document.createElement("button");
+  b.className = "num";
+  b.innerHTML = `${d}<small></small>`;
+  b.setAttribute("aria-label", `Enter ${d}`);
+  b.addEventListener("click", () => input(d));
+  padEl.appendChild(b); padBtns.push(b);
+}
+
+const fmt = s => { const h = (s / 3600) | 0, m = ((s % 3600) / 60) | 0, x = s % 60;
+  return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0"); };
+
+function render() {
+  const sel = S.sel, selVal = sel >= 0 ? S.values[sel] : 0;
+  for (let i = 0; i < 81; i++) {
+    const c = cells[i], v = S.values[i];
+    const cls = ["cell"];
+    if (ROW[i] === 2 || ROW[i] === 5) cls.push("rb");
+    if (ROW[i] === 8) cls.push("lr");
+    if (S.puzzle[i]) cls.push("given");
+    if (v && v !== S.solution[i]) cls.push("wrong");
+    if (i === sel) cls.push("sel");
+    else if (selVal && v === selVal) cls.push("same");
+    else if (sel >= 0 && (ROW[i] === ROW[sel] || COL[i] === COL[sel] || BOX[i] === BOX[sel])) cls.push("peer");
+    if (i === popCell) cls.push("pop");
+    c.className = cls.join(" ");
+    if (v) {
+      c.textContent = v;
+    } else if (S.notes[i]) {
+      let h = '<div class="notes">';
+      for (let d = 1; d <= 9; d++) {
+        const on = S.notes[i] & (1 << d);
+        h += `<span class="${on && d === selVal ? "hit" : ""}">${on ? d : ""}</span>`;
+      }
+      c.innerHTML = h + "</div>";
+    } else c.textContent = "";
+  }
+  popCell = -1;
+
+  const placed = new Array(10).fill(0);
+  for (let i = 0; i < 81; i++) if (S.values[i] && S.values[i] === S.solution[i]) placed[S.values[i]]++;
+  padBtns.forEach((b, k) => {
+    const left = 9 - placed[k + 1];
+    b.querySelector("small").textContent = left;
+    b.classList.toggle("done", left === 0);
+  });
+
+  $("diffLabel").textContent = DIFFS[S.diff].label;
+  $("mistakes").textContent = `Mistakes: ${S.mistakes}`;
+  $("timer").textContent = fmt(S.elapsed);
+  $("notesBtn").classList.toggle("on", notesMode);
+  $("notesBtn").setAttribute("aria-pressed", notesMode);
+  $("notesBadge").textContent = notesMode ? "ON" : "OFF";
+  $("paused").classList.toggle("show", paused);
+}
+
+/* ================================================================
+   Overlays
+   ================================================================ */
+const anyOverlay = () => document.querySelector(".overlay.show");
+function openOverlay(id) { $(id).classList.add("show"); }
+function closeOverlays() { document.querySelectorAll(".overlay.show").forEach(o => o.classList.remove("show")); }
+document.querySelectorAll(".overlay").forEach(o => {
+  o.addEventListener("click", e => { if (e.target === o && o.id !== "winOverlay") closeOverlays(); });
+});
+document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", closeOverlays));
+
+function showNewGame() {
+  const box = $("choices"); box.innerHTML = "";
+  for (const [key, d] of Object.entries(DIFFS)) {
+    const b = document.createElement("button");
+    b.className = "choice" + (key === S.diff ? " current" : "");
+    b.innerHTML = `${d.label}<span>${d.blurb}</span>`;
+    b.addEventListener("click", () => { closeOverlays(); store("sudoku4bubu.diff", key); setTimeout(() => newGame(key), 30); });
+    box.appendChild(b);
+  }
+  openOverlay("newOverlay");
+}
+
+function win() {
+  const lines = GIFT.winLines;
+  $("winMsg").textContent = lines[(Math.random() * lines.length) | 0].replaceAll("{to}", GIFT.to);
+  $("winTime").textContent = fmt(S.elapsed);
+  $("winMistakes").textContent = S.mistakes;
+  $("winHints").textContent = S.hints;
+  openOverlay("winOverlay");
+  confetti();
+}
+
+function confetti() {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const box = document.createElement("div"); box.className = "confetti";
+  const colors = ["#e0577a", "#f5b83d", "#4fb286", "#4f8ef7", "#a26cf0", "#ff8a5c"];
+  for (let k = 0; k < 120; k++) {
+    const p = document.createElement("i");
+    p.style.left = Math.random() * 100 + "vw";
+    p.style.background = colors[k % colors.length];
+    p.style.setProperty("--dx", (Math.random() * 30 - 15) + "vw");
+    p.style.setProperty("--rot", (Math.random() * 1440 - 720) + "deg");
+    p.style.animationDuration = (2.2 + Math.random() * 2) + "s";
+    p.style.animationDelay = Math.random() * .6 + "s";
+    box.appendChild(p);
+  }
+  document.body.appendChild(box);
+  setTimeout(() => box.remove(), 5000);
+}
+
+/* ================================================================
+   Wiring
+   ================================================================ */
+$("newBtn").addEventListener("click", showNewGame);
+$("winNew").addEventListener("click", () => { closeOverlays(); showNewGame(); });
+$("undoBtn").addEventListener("click", undo);
+$("eraseBtn").addEventListener("click", erase);
+$("hintBtn").addEventListener("click", hint);
+$("notesBtn").addEventListener("click", () => { notesMode = !notesMode; render(); });
+$("timerBtn").addEventListener("click", () => { if (!S.done) { paused = !paused; render(); } });
+$("resumeBtn").addEventListener("click", () => { paused = false; render(); });
+
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") { if (anyOverlay() && !$("winOverlay").classList.contains("show")) closeOverlays(); return; }
+  if (anyOverlay()) return;
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { e.preventDefault(); undo(); return; }
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (/^[1-9]$/.test(e.key)) { input(+e.key); return; }
+  if (e.key === "Backspace" || e.key === "Delete" || e.key === "0") { erase(); return; }
+  if (e.key.toLowerCase() === "n") { notesMode = !notesMode; render(); return; }
+  if (e.key.toLowerCase() === "h") { hint(); return; }
+  if (e.key === " ") { e.preventDefault(); if (!S.done) { paused = !paused; render(); } return; }
+  const mv = { ArrowUp: -9, ArrowDown: 9, ArrowLeft: -1, ArrowRight: 1 }[e.key];
+  if (mv && !paused) {
+    e.preventDefault();
+    let i = S.sel < 0 ? 40 : S.sel;
+    const r = ROW[i], c = COL[i];
+    if (mv === -9) i = ((r + 8) % 9) * 9 + c;
+    if (mv === 9) i = ((r + 1) % 9) * 9 + c;
+    if (mv === -1) i = r * 9 + (c + 8) % 9;
+    if (mv === 1) i = r * 9 + (c + 1) % 9;
+    S.sel = i; render();
+  }
+});
+
+// Timer: runs only while the game is visible, unpaused and unsolved.
+setInterval(() => {
+  if (!S || S.done || paused || document.hidden || anyOverlay()) return;
+  S.elapsed++;
+  $("timer").textContent = fmt(S.elapsed);
+  if (S.elapsed % 5 === 0) save();
+}, 1000);
+document.addEventListener("visibilitychange", () => { if (document.hidden && S) save(); });
+
+/* ================================================================
+   Start
+   ================================================================ */
+$("subtitle").textContent = `made for ${GIFT.to}`;
+$("welcomeTitle").textContent = `Hi ${GIFT.to}!`;
+$("welcomeMsg").textContent = GIFT.welcome + (GIFT.from ? `\n\n— ${GIFT.from}` : "");
+
+const saved = load(STORE_KEY);
+if (saved && Array.isArray(saved.values) && saved.values.length === 81 && DIFFS[saved.diff]) {
+  S = saved; render();
+} else {
+  newGame(load("sudoku4bubu.diff") || "easy");
+}
+if (!load("sudoku4bubu.welcomed")) { openOverlay("welcomeOverlay"); store("sudoku4bubu.welcomed", true); }
+
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+</script>
+</body>
+</html>
