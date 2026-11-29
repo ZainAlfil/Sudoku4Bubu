@@ -105,6 +105,25 @@
   .pill:active { background: var(--btn-active); }
   .pill.primary { background: var(--accent); color: var(--accent-ink); }
   .pill svg { width: 16px; height: 16px; }
+  .pill.icon { padding: 8px 10px; }
+  .pill.icon svg { width: 20px; height: 20px; }
+  .head-actions { display: flex; gap: 8px; }
+
+  /* High scores */
+  .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; background: var(--btn); padding: 4px; border-radius: 12px; margin: 12px 0 14px; }
+  .tabs button { padding: 8px 0; border-radius: 9px; font-size: 14px; font-weight: 650; color: var(--muted); }
+  .tabs button.on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+  .scores { display: grid; gap: 2px; min-height: 120px; text-align: left; }
+  .scores .row { display: grid; grid-template-columns: 30px 1fr auto; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; }
+  .scores .row:nth-child(odd) { background: var(--peer); }
+  .scores .row.fresh { outline: 2px solid var(--accent); }
+  .scores .rank { font-weight: 800; color: var(--muted); }
+  .scores .row:nth-child(1) .rank { color: #e0a100; }
+  .scores .time { font-weight: 750; font-size: 17px; font-variant-numeric: tabular-nums; }
+  .scores .meta { font-size: 12px; color: var(--muted); font-weight: 600; text-align: right; line-height: 1.3; }
+  .scores .empty { color: var(--muted); text-align: center; padding: 36px 0; }
+  .solved { margin: 12px 0 0 !important; font-size: 13px; font-weight: 600; }
+  .record { margin: -6px 0 14px; font-weight: 750; color: var(--accent); min-height: 1em; }
 
   .status { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 14px; font-weight: 600; }
   .status .timer { font-variant-numeric: tabular-nums; color: var(--ink); display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 8px; }
@@ -235,10 +254,15 @@
       <h1>Sudoku <span>♥</span></h1>
       <small id="subtitle"></small>
     </div>
-    <button class="pill primary" id="newBtn" aria-label="New game">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-      New
-    </button>
+    <div class="head-actions">
+      <button class="pill icon" id="scoresBtn" aria-label="High scores">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>
+      </button>
+      <button class="pill primary" id="newBtn" aria-label="New game">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        New
+      </button>
+    </div>
   </header>
 
   <div class="status">
@@ -291,6 +315,17 @@
   </div>
 </div>
 
+<!-- High scores -->
+<div class="overlay" id="scoresOverlay">
+  <div class="card">
+    <h2>🏆 Best times</h2>
+    <div class="tabs" id="scoreTabs" role="tablist"></div>
+    <div class="scores" id="scoreList"></div>
+    <p class="solved" id="scoreSolved"></p>
+    <button class="link" data-close>Close</button>
+  </div>
+</div>
+
 <!-- Welcome / gift card -->
 <div class="overlay" id="welcomeOverlay">
   <div class="card">
@@ -307,6 +342,7 @@
     <div class="gift">🎉</div>
     <h2>Solved!</h2>
     <p id="winMsg"></p>
+    <div class="record" id="winRecord"></div>
     <div class="stats">
       <div><b id="winTime">0:00</b><span>TIME</span></div>
       <div><b id="winMistakes">0</b><span>MISTAKES</span></div>
@@ -495,9 +531,31 @@ function hint() {
   S.hints++; popCell = i;
   afterMove();
 }
+/* ---------- High scores (kept on the device, top 10 per level) ---------- */
+const SCORES_KEY = "sudoku4bubu.scores";
+function loadScores() {
+  const s = load(SCORES_KEY) || {};
+  for (const k of Object.keys(DIFFS)) { s[k] = s[k] || { best: [], solved: 0 }; }
+  return s;
+}
+let lastRecord = null;   // { diff, at } of the most recent solve, to highlight it
+function recordScore() {
+  const all = loadScores(), lvl = all[S.diff];
+  const entry = { time: S.elapsed, mistakes: S.mistakes, hints: S.hints, at: Date.now() };
+  lvl.solved++;
+  lvl.best.push(entry);
+  lvl.best.sort((a, b) => a.time - b.time || a.mistakes - b.mistakes || a.hints - b.hints);
+  lvl.best = lvl.best.slice(0, 10);
+  store(SCORES_KEY, all);
+  const rank = lvl.best.indexOf(entry) + 1;   // 0 = didn't make the top 10
+  lastRecord = { diff: S.diff, at: entry.at };
+  return rank;
+}
+
 function afterMove() {
   if (S.values.every((v, k) => v === S.solution[k])) {
     S.done = true;
+    S.rank = recordScore();
     save(); render();
     setTimeout(win, 350);
     return;
@@ -605,6 +663,10 @@ function win() {
   $("winTime").textContent = fmt(S.elapsed);
   $("winMistakes").textContent = S.mistakes;
   $("winHints").textContent = S.hints;
+  const lvl = DIFFS[S.diff].label;
+  $("winRecord").textContent =
+    S.rank === 1 ? `🏆 New best time on ${lvl}!` :
+    S.rank > 1 ? `#${S.rank} on your ${lvl} board` : "";
   openOverlay("winOverlay");
   confetti();
 }
@@ -627,10 +689,37 @@ function confetti() {
   setTimeout(() => box.remove(), 5000);
 }
 
+function showScores(diff) {
+  diff = diff || S.diff;
+  const all = loadScores(), lvl = all[diff];
+  const tabs = $("scoreTabs"); tabs.innerHTML = "";
+  for (const [key, d] of Object.entries(DIFFS)) {
+    const b = document.createElement("button");
+    b.textContent = d.label; b.className = key === diff ? "on" : "";
+    b.setAttribute("role", "tab"); b.setAttribute("aria-selected", key === diff);
+    b.addEventListener("click", () => showScores(key));
+    tabs.appendChild(b);
+  }
+  const list = $("scoreList");
+  if (!lvl.best.length) {
+    list.innerHTML = `<div class="empty">No ${DIFFS[diff].label} puzzles solved yet.<br>Your best times will show up here.</div>`;
+  } else {
+    list.innerHTML = lvl.best.map((e, k) => {
+      const date = new Date(e.at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+      const extra = [e.mistakes ? `${e.mistakes} mistake${e.mistakes > 1 ? "s" : ""}` : "no mistakes", e.hints ? `${e.hints} hint${e.hints > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ");
+      const fresh = lastRecord && lastRecord.diff === diff && lastRecord.at === e.at ? " fresh" : "";
+      return `<div class="row${fresh}"><span class="rank">${k === 0 ? "🥇" : k === 1 ? "🥈" : k === 2 ? "🥉" : k + 1}</span><span class="time">${fmt(e.time)}</span><span class="meta">${date}<br>${extra}</span></div>`;
+    }).join("");
+  }
+  $("scoreSolved").textContent = `${DIFFS[diff].label} puzzles solved: ${lvl.solved}`;
+  if (!$("scoresOverlay").classList.contains("show")) { closeOverlays(); openOverlay("scoresOverlay"); }
+}
+
 /* ================================================================
    Wiring
    ================================================================ */
 $("newBtn").addEventListener("click", showNewGame);
+$("scoresBtn").addEventListener("click", () => showScores());
 $("winNew").addEventListener("click", () => { closeOverlays(); showNewGame(); });
 $("undoBtn").addEventListener("click", undo);
 $("eraseBtn").addEventListener("click", erase);
@@ -669,7 +758,13 @@ setInterval(() => {
   $("timer").textContent = fmt(S.elapsed);
   if (S.elapsed % 5 === 0) save();
 }, 1000);
-document.addEventListener("visibilitychange", () => { if (document.hidden && S) save(); });
+// iPhone often keeps the app suspended instead of closing it, so treat
+// coming back after a while as a fresh start and greet again.
+let hiddenAt = 0;
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { hiddenAt = Date.now(); if (S) save(); }
+  else if (hiddenAt && Date.now() - hiddenAt > 10 * 60 * 1000 && !anyOverlay()) openOverlay("welcomeOverlay");
+});
 
 /* ================================================================
    Start
@@ -684,9 +779,16 @@ if (saved && Array.isArray(saved.values) && saved.values.length === 81 && DIFFS[
 } else {
   newGame(load("sudoku4bubu.diff") || "easy");
 }
-if (!load("sudoku4bubu.welcomed")) { openOverlay("welcomeOverlay"); store("sudoku4bubu.welcomed", true); }
+openOverlay("welcomeOverlay");   // greet on every launch
 
-if ("serviceWorker" in navigator && location.protocol === "https:") {
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+  // When an update is installed, reload once so the new version shows right away.
+  // Progress is saved, so nothing is lost.
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (hadController && !reloaded) { reloaded = true; save(); location.reload(); }
+  });
   navigator.serviceWorker.register("sw.js").catch(() => {});
 }
 </script>

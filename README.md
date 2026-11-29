@@ -7,6 +7,8 @@ A little Sudoku game made as a gift. It runs on iPhone, iPad and Mac. You instal
 - **4 difficulty levels:** Easy, Medium, Hard and Expert.
 - **Offline.** After the first visit, it works with no internet.
 - **Saves your progress.** Close it any time and carry on later.
+- **High scores.** The 🏆 button shows the top 10 best times for each level, plus how many puzzles have been solved. They're kept on the device and work offline.
+- **Welcome card on every launch**, including when coming back after 10+ minutes away.
 - Notes (pencil marks), Undo, Erase, Hint, a timer with pause, and mistake highlighting.
 - Light and dark mode follow the device setting.
 - Mac keyboard shortcuts: `1`–`9` enter a number, arrow keys move, `Backspace` erases, `N` toggles notes, `H` gives a hint, `⌘Z` undoes, `Space` pauses.

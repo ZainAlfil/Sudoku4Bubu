@@ -1,10 +1,16 @@
-// Offline support: serve from cache, refresh the cache in the background.
-// Bump CACHE when you change files so everyone gets the new version.
-const CACHE = "sudoku4bubu-v1";
+// Offline support: everything the game needs is saved on the device at install,
+// then served from there, so it opens in Airplane Mode.
+// Bump CACHE whenever you change any file so installed copies update.
+const CACHE = "sudoku4bubu-v2";
 const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
 
 self.addEventListener("install", e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  e.waitUntil(
+    caches.open(CACHE)
+      // cache: "reload" skips the browser's HTTP cache so we store fresh files.
+      .then(c => c.addAll(ASSETS.map(u => new Request(u, { cache: "reload" }))))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener("activate", e => {
@@ -16,14 +22,19 @@ self.addEventListener("activate", e => {
 });
 
 self.addEventListener("fetch", e => {
-  if (e.request.method !== "GET" || new URL(e.request.url).origin !== location.origin) return;
-  e.respondWith(
-    caches.open(CACHE).then(async cache => {
-      const cached = await cache.match(e.request, { ignoreSearch: true });
-      const network = fetch(e.request)
-        .then(res => { if (res.ok) cache.put(e.request, res.clone()); return res; })
-        .catch(() => cached);
-      return cached || network;
-    })
-  );
+  const req = e.request;
+  if (req.method !== "GET" || new URL(req.url).origin !== location.origin) return;
+  e.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    // Any page navigation (Home Screen launch, reload, odd URL) gets the game page.
+    const cached = req.mode === "navigate"
+      ? (await cache.match("./")) || (await cache.match("./index.html"))
+      : await cache.match(req, { ignoreSearch: true });
+    // Refresh the saved copy in the background when online.
+    const network = fetch(req)
+      .then(res => { if (res.ok && res.type === "basic" && !res.redirected) cache.put(req.mode === "navigate" ? "./" : req, res.clone()); return res; })
+      .catch(() => null);
+    if (cached) { e.waitUntil(network); return cached; }
+    return (await network) || new Response("Offline", { status: 503, headers: { "Content-Type": "text/plain" } });
+  })());
 });
