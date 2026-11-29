@@ -1,7 +1,7 @@
 // Offline support: everything the game needs is saved on the device at install,
 // then served from there, so it opens in Airplane Mode.
 // Bump CACHE whenever you change any file so installed copies update.
-const CACHE = "sudoku4bubu-v2";
+const CACHE = "sudoku4bubu-v3";
 const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
 
 self.addEventListener("install", e => {

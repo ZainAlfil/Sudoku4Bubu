@@ -33,6 +33,7 @@
     --accent-ink: #ffffff;
     --btn: #f1ebe3;
     --btn-active: #e6ded3;
+    --hint-area: #fbe6ec;
     --shadow: 0 10px 30px rgba(60, 40, 20, .12);
     color-scheme: light;
   }
@@ -54,6 +55,7 @@
       --accent-ink: #1a1013;
       --btn: #2a2630;
       --btn-active: #36313d;
+      --hint-area: #3b2431;
       --shadow: 0 10px 30px rgba(0, 0, 0, .45);
       color-scheme: dark;
     }
@@ -62,7 +64,7 @@
     --bg: #17151a; --surface: #221f26; --ink: #f1ece6; --muted: #9a938c;
     --thin: #3a3540; --thick: #cfc8c0; --peer: #2a2630; --same: #26334d;
     --sel: #31508a; --entry: #8fb5ff; --error: #ff7d7d; --error-bg: #42232a;
-    --accent: #f07193; --accent-ink: #1a1013; --btn: #2a2630; --btn-active: #36313d;
+    --accent: #f07193; --accent-ink: #1a1013; --btn: #2a2630; --btn-active: #36313d; --hint-area: #3b2431;
     --shadow: 0 10px 30px rgba(0, 0, 0, .45);
     color-scheme: dark;
   }
@@ -124,6 +126,37 @@
   .scores .empty { color: var(--muted); text-align: center; padding: 36px 0; }
   .solved { margin: 12px 0 0 !important; font-size: 13px; font-weight: 600; }
   .record { margin: -6px 0 14px; font-weight: 750; color: var(--accent); min-height: 1em; }
+
+  /* Hints */
+  .app.hinting { --size: min(calc(100vw - 24px), 500px, calc(100dvh - 390px - env(safe-area-inset-top) - env(safe-area-inset-bottom))); }
+  .hintpanel { display: none; background: var(--surface); border: 1.5px solid var(--accent); border-radius: 16px; padding: 12px 14px; box-shadow: var(--shadow); }
+  .app.hinting .hintpanel { display: block; }
+  .app.hinting .tools { display: none; }
+  .hp-head { display: flex; align-items: center; gap: 10px; }
+  .chip { background: var(--accent); color: var(--accent-ink); border-radius: 999px; padding: 3px 10px; font-size: 13px; font-weight: 750; }
+  .dots { display: flex; gap: 5px; flex: 1; }
+  .dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--thin); }
+  .dots i.on { background: var(--accent); }
+  .hp-x { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); }
+  .hp-x:active { background: var(--btn); }
+  .hp-x svg { width: 18px; height: 18px; }
+  #hpText { margin: 10px 0 10px; font-size: 15.5px; line-height: 1.42; min-height: 2.84em; }
+  .hp-actions { display: flex; justify-content: space-between; align-items: center; }
+  .hp-actions .link { margin: 0; padding: 6px 0; }
+  .cell.h-area { background: var(--hint-area); }
+  .cell.h-focus { box-shadow: inset 0 0 0 3px var(--accent); }
+  .cell.h-elim { box-shadow: inset 0 0 0 2px var(--error); }
+  .notes.ghost { color: var(--accent); font-weight: 700; }
+  .notes span.x { color: var(--error); text-decoration: line-through; text-decoration-thickness: 2px; }
+
+  /* Techniques guide */
+  .card.guide { text-align: left; max-height: calc(100dvh - 32px); overflow: auto; }
+  .card.guide h2, .card.guide .link { text-align: center; display: block; margin-left: auto; margin-right: auto; }
+  .tip { background: var(--peer); color: var(--ink) !important; border-radius: 12px; padding: 10px 12px; font-size: 14px; }
+  .techs { display: grid; gap: 12px; }
+  .techs b { display: flex; align-items: center; gap: 8px; font-size: 16px; }
+  .techs b em { font-style: normal; font-size: 11px; font-weight: 800; background: var(--accent); color: var(--accent-ink); border-radius: 999px; padding: 2px 7px; }
+  .techs span { color: var(--muted); font-size: 14px; line-height: 1.4; }
 
   .status { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 14px; font-weight: 600; }
   .status .timer { font-variant-numeric: tabular-nums; color: var(--ink); display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 8px; }
@@ -302,6 +335,21 @@
     </button>
   </div>
 
+  <div class="hintpanel" id="hintPanel" role="status" aria-live="polite">
+    <div class="hp-head">
+      <span class="chip" id="hpTech">Hint</span>
+      <span class="dots" id="hpDots"></span>
+      <button class="hp-x" id="hpClose" aria-label="Close hint">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <p id="hpText"></p>
+    <div class="hp-actions">
+      <button class="link" id="hpGuide">📘 Techniques</button>
+      <button class="pill primary" id="hpMore">Explain more</button>
+    </div>
+  </div>
+
   <div class="pad" id="pad"></div>
 </div>
 
@@ -322,6 +370,17 @@
     <div class="tabs" id="scoreTabs" role="tablist"></div>
     <div class="scores" id="scoreList"></div>
     <p class="solved" id="scoreSolved"></p>
+    <button class="link" data-close>Close</button>
+  </div>
+</div>
+
+<!-- Techniques guide -->
+<div class="overlay" id="techOverlay">
+  <div class="card guide">
+    <h2>📘 Techniques</h2>
+    <div class="tabs" id="techTabs" role="tablist"></div>
+    <p class="tip" id="techTip"></p>
+    <div class="techs" id="techList"></div>
     <button class="link" data-close>Close</button>
   </div>
 </div>
@@ -475,8 +534,10 @@ function newGame(diff) {
     values: puzzle.slice(), notes: new Array(81).fill(0),
     elapsed: 0, mistakes: 0, hints: 0, done: false,
     sel: puzzle.indexOf(0),
+    elim: new Array(81).fill(0),   // candidates ruled out by hints (always logically valid)
   };
   history = [];
+  H = null; document.querySelector(".app").classList.remove("hinting");
   paused = false;
   save(); render();
 }
@@ -497,6 +558,7 @@ function input(d) {
     if (S.values[i] === d) return;
     snapshot();
     S.values[i] = d; S.notes[i] = 0;
+    H = null; document.querySelector(".app").classList.remove("hinting");
     if (d !== S.solution[i]) { S.mistakes++; buzz(); }
     else { clearPeerNotes(i, d); popCell = i; }
   }
@@ -506,6 +568,7 @@ function erase() {
   const i = S.sel;
   if (!editable(i) || paused || (!S.values[i] && !S.notes[i])) return;
   snapshot();
+  if (S.values[i]) { H = null; document.querySelector(".app").classList.remove("hinting"); }
   S.values[i] = 0; S.notes[i] = 0;
   afterMove();
 }
@@ -513,23 +576,262 @@ function undo() {
   if (!history.length || S.done || paused) return;
   const h = history.pop();
   S.values = h.values; S.notes = h.notes;
+  H = null; document.querySelector(".app").classList.remove("hinting");
   afterMove();
 }
-function hint() {
-  if (S.done || paused) return;
-  let i = S.sel;
-  if (!editable(i) || S.values[i] === S.solution[i]) {
-    const open = [];
-    for (let k = 0; k < 81; k++) if (S.values[k] !== S.solution[k]) open.push(k);
-    if (!open.length) return;
-    i = open[(Math.random() * open.length) | 0];
+/* ================================================================
+   Hints: find the simplest logical next step and teach it in 3 stages
+   (nudge → explanation → answer). Hints never fill in a number.
+   ================================================================ */
+const BOX_NAMES = ["top-left", "top-middle", "top-right", "middle-left", "center", "middle-right", "bottom-left", "bottom-middle", "bottom-right"];
+const UNITS = [];
+for (let b = 0; b < 9; b++) UNITS.push({ kind: "box", n: b, name: `${BOX_NAMES[b]} box`, cells: [...Array(81).keys()].filter(i => BOX[i] === b) });
+for (let r = 0; r < 9; r++) UNITS.push({ kind: "row", n: r, name: `row ${r + 1}`, cells: [...Array(9).keys()].map(c => r * 9 + c) });
+for (let c = 0; c < 9; c++) UNITS.push({ kind: "col", n: c, name: `column ${c + 1}`, cells: [...Array(9).keys()].map(r => r * 9 + c) });
+const BOXES = UNITS.slice(0, 9), LINES = UNITS.slice(9);
+
+const digitsOf = m => { const a = []; for (let d = 1; d <= 9; d++) if (m & (1 << d)) a.push(d); return a; };
+const cellName = i => `row ${ROW[i] + 1}, column ${COL[i] + 1}`;
+const andList = a => a.length < 2 ? String(a[0]) : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
+const orList = a => a.length < 2 ? String(a[0]) : a.slice(0, -1).join(", ") + " or " + a[a.length - 1];
+
+/** Correct digits on the board plus candidates for every open cell. Wrong entries count as empty. */
+function boardState(useElim = true) {
+  const v = S.values.map((x, i) => (x === S.solution[i] ? x : 0));
+  const cand = new Array(81).fill(0);
+  for (let i = 0; i < 81; i++) {
+    if (v[i]) continue;
+    let m = 0x3FE;
+    for (const j of PEERS[i]) if (v[j]) m &= ~(1 << v[j]);
+    cand[i] = useElim ? m & ~S.elim[i] : m;
   }
-  snapshot();
-  S.sel = i;
-  S.values[i] = S.solution[i]; S.notes[i] = 0;
-  clearPeerNotes(i, S.values[i]);
-  S.hints++; popCell = i;
-  afterMove();
+  return { v, cand };
+}
+
+function findHint() {
+  const { v, cand } = boardState();
+  const raw = boardState(false).cand;
+  const usedNotes = cand.some((m, i) => m !== raw[i]);
+  const notesLine = usedNotes ? " (Count the numbers we already ruled out with earlier hints, too.)" : "";
+
+  // 0) A wrong number on the board comes first.
+  const wrong = S.values.findIndex((x, i) => x && x !== S.solution[i]);
+  if (wrong >= 0) return { tech: "Fix a mistake", steps: [
+    { text: "Before going on, there's a number on the board that doesn't belong. Can you spot it?" },
+    { text: `Take another look at ${cellName(wrong)}.`, focus: [wrong] },
+    { text: `The ${S.values[wrong]} in ${cellName(wrong)} is wrong. Erase it, then ask for another hint if you need one.`, focus: [wrong], select: wrong },
+  ] };
+
+  // 1) Full house: a unit with a single empty cell.
+  for (const u of UNITS) {
+    const empty = u.cells.filter(i => !v[i]);
+    if (empty.length !== 1) continue;
+    const i = empty[0], d = S.solution[i];
+    return { tech: "Full house", steps: [
+      { text: `Look at the ${u.name}.`, area: u.cells },
+      { text: `The ${u.name} has only one empty cell left. Which number from 1 to 9 is still missing?`, area: u.cells, focus: [i] },
+      { text: `The missing number is ${d}. Put a ${d} in ${cellName(i)}.`, area: u.cells, focus: [i], select: i, digit: d },
+    ] };
+  }
+
+  // 2) Hidden single: boxes first (easiest to see), then rows and columns.
+  for (const u of UNITS) {
+    for (let d = 1; d <= 9; d++) {
+      if (u.cells.some(i => v[i] === d)) continue;
+      const pos = u.cells.filter(i => cand[i] & (1 << d));
+      if (pos.length !== 1) continue;
+      const i = pos[0];
+      return { tech: u.kind === "box" ? "Hidden single" : `Hidden single (${u.kind === "row" ? "row" : "column"})`, steps: [
+        { text: `Look at where the number ${d} can go in the ${u.name}.`, area: u.cells, digit: d },
+        { text: `Check each empty cell in the ${u.name}. A ${d} can't go anywhere that already sees a ${d} in its row, column or box (the highlighted ${d}s). How many places are left?` + notesLine, area: u.cells, digit: d },
+        { text: `There's only one place left: the ${d} goes in ${cellName(i)}.`, area: u.cells, focus: [i], select: i, digit: d },
+      ] };
+    }
+  }
+
+  // 3) Naked single: a cell with just one candidate.
+  for (let i = 0; i < 81; i++) {
+    if (v[i] || popcount(cand[i]) !== 1) continue;
+    const d = digitsOf(cand[i])[0];
+    return { tech: "Naked single", steps: [
+      { text: `Look at ${cellName(i)}.`, focus: [i], area: PEERS[i] },
+      { text: `List the numbers already in this cell's row, column and box. How many of 1 to 9 are left for this cell?` + notesLine, focus: [i], area: PEERS[i] },
+      { text: `Only ${d} is left, so ${cellName(i)} is a ${d}.`, focus: [i], area: PEERS[i], select: i, digit: d },
+    ] };
+  }
+
+  // Elimination techniques: rule candidates out so a single appears.
+  const elimHint = (tech, nudge, explain, answer, area, focus, elim, digit) => {
+    const targets = elim.map(e => e[0]);
+    return { tech, elim, cand, steps: [
+      { text: nudge, area, digit, cands: true },
+      { text: explain, area, focus, digit, cands: true },
+      { text: answer + " I've crossed them out and updated your notes. Tap Hint again for the next step.", area, focus, digit, cands: true, elimShow: targets },
+    ] };
+  };
+
+  // 4) Pointing pair/triple: inside a box, a digit is locked to one line.
+  for (const b of BOXES) {
+    for (let d = 1; d <= 9; d++) {
+      const bit = 1 << d;
+      const pos = b.cells.filter(i => cand[i] & bit);
+      if (pos.length < 2 || pos.length > 3) continue;
+      for (const kind of ["row", "col"]) {
+        const key = kind === "row" ? ROW : COL;
+        if (!pos.every(i => key[i] === key[pos[0]])) continue;
+        const line = LINES.find(u => u.kind === kind && u.n === key[pos[0]]);
+        const elim = line.cells.filter(i => BOX[i] !== b.n && cand[i] & bit).map(i => [i, bit]);
+        if (!elim.length) continue;
+        return elimHint(pos.length === 2 ? "Pointing pair" : "Pointing triple",
+          `Look at where the ${d} can go in the ${b.name}. The small numbers show each cell's options.`,
+          `In the ${b.name}, the ${d} can only go in the highlighted cells, and they all sit in ${line.name}. So the ${d} for ${line.name} has to be inside this box.`,
+          `That means no other cell in ${line.name} can be a ${d}.`,
+          [...b.cells, ...line.cells], pos, elim, d);
+      }
+    }
+  }
+
+  // 5) Box/line reduction: inside a line, a digit is locked to one box.
+  for (const line of LINES) {
+    for (let d = 1; d <= 9; d++) {
+      const bit = 1 << d;
+      const pos = line.cells.filter(i => cand[i] & bit);
+      if (pos.length < 2 || !pos.every(i => BOX[i] === BOX[pos[0]])) continue;
+      const b = BOXES[BOX[pos[0]]];
+      const elim = b.cells.filter(i => !line.cells.includes(i) && cand[i] & bit).map(i => [i, bit]);
+      if (!elim.length) continue;
+      return elimHint("Box/line reduction",
+        `Look at where the ${d} can go in ${line.name}.`,
+        `In ${line.name}, the ${d} can only go in the highlighted cells, and they're all inside the ${b.name}. So that box's ${d} has to be in ${line.name} too.`,
+        `That means the other cells of the ${b.name} can't be a ${d}.`,
+        [...line.cells, ...b.cells], pos, elim, d);
+    }
+  }
+
+  // 6) Naked pair: two cells in a unit with the same two candidates.
+  for (const u of UNITS) {
+    const twos = u.cells.filter(i => !v[i] && popcount(cand[i]) === 2);
+    for (let a = 0; a < twos.length; a++) for (let b = a + 1; b < twos.length; b++) {
+      const m = cand[twos[a]];
+      if (cand[twos[b]] !== m) continue;
+      const elim = u.cells.filter(i => i !== twos[a] && i !== twos[b] && cand[i] & m).map(i => [i, cand[i] & m]);
+      if (!elim.length) continue;
+      const ds = digitsOf(m);
+      return elimHint("Naked pair",
+        `Look at the options for each cell in the ${u.name}. Do any two cells share exactly the same two options?`,
+        `The two highlighted cells can only be ${ds[0]} or ${ds[1]}. Whichever way round they go, those two numbers are used up by these two cells.`,
+        `So no other cell in the ${u.name} can be ${ds[0]} or ${ds[1]}.`,
+        u.cells, [twos[a], twos[b]], elim);
+    }
+  }
+
+  // 7) Hidden pair: two digits that fit only in the same two cells of a unit.
+  for (const u of UNITS) {
+    const where = {};
+    for (let d = 1; d <= 9; d++) {
+      if (u.cells.some(i => v[i] === d)) continue;
+      const pos = u.cells.filter(i => cand[i] & (1 << d));
+      if (pos.length === 2) where[d] = pos;
+    }
+    const ds = Object.keys(where).map(Number);
+    for (let a = 0; a < ds.length; a++) for (let b = a + 1; b < ds.length; b++) {
+      const [p, q] = [where[ds[a]], where[ds[b]]];
+      if (p[0] !== q[0] || p[1] !== q[1]) continue;
+      const keep = (1 << ds[a]) | (1 << ds[b]);
+      const elim = p.filter(i => cand[i] & ~keep).map(i => [i, cand[i] & ~keep]);
+      if (!elim.length) continue;
+      return elimHint("Hidden pair",
+        `In the ${u.name}, look for two numbers that only fit in the same two cells.`,
+        `In the ${u.name}, ${ds[a]} and ${ds[b]} can only go in the two highlighted cells. So those two cells must hold ${ds[a]} and ${ds[b]}, one each.`,
+        `That means the highlighted cells can't be anything else, so all their other options can go.`,
+        u.cells, p, elim);
+    }
+  }
+
+  // 8) Naked triple: three cells whose options together are just three numbers.
+  for (const u of UNITS) {
+    const open = u.cells.filter(i => !v[i] && popcount(cand[i]) >= 2 && popcount(cand[i]) <= 3);
+    for (let a = 0; a < open.length; a++) for (let b = a + 1; b < open.length; b++) for (let c = b + 1; c < open.length; c++) {
+      const trio = [open[a], open[b], open[c]];
+      const m = cand[trio[0]] | cand[trio[1]] | cand[trio[2]];
+      if (popcount(m) !== 3) continue;
+      const elim = u.cells.filter(i => !trio.includes(i) && cand[i] & m).map(i => [i, cand[i] & m]);
+      if (!elim.length) continue;
+      return elimHint("Naked triple",
+        `Look at the options in the ${u.name}. Can you find three cells that share only three numbers between them?`,
+        `The three highlighted cells only ever use ${andList(digitsOf(m))}. Three cells and three numbers: those numbers are taken by these cells.`,
+        `So no other cell in the ${u.name} can be ${orList(digitsOf(m))}.`,
+        u.cells, trio, elim);
+    }
+  }
+
+  // 9) X-Wing: a digit confined to the same two columns in two rows (or vice versa).
+  for (let d = 1; d <= 9; d++) {
+    const bit = 1 << d;
+    for (const [kind, other] of [["row", "col"], ["col", "row"]]) {
+      const lines = LINES.filter(u => u.kind === kind);
+      const spots = lines.map(u => u.cells.filter(i => cand[i] & bit));
+      for (let a = 0; a < 9; a++) for (let b = a + 1; b < 9; b++) {
+        if (spots[a].length !== 2 || spots[b].length !== 2) continue;
+        const key = other === "col" ? COL : ROW;
+        const k1 = key[spots[a][0]], k2 = key[spots[a][1]];
+        if (key[spots[b][0]] !== k1 || key[spots[b][1]] !== k2) continue;
+        const cross = LINES.filter(u => u.kind === other && (u.n === k1 || u.n === k2));
+        const corners = [...spots[a], ...spots[b]];
+        const elim = cross.flatMap(u => u.cells).filter(i => !corners.includes(i) && cand[i] & bit).map(i => [i, bit]);
+        if (!elim.length) continue;
+        const L = kind === "row" ? "rows" : "columns", O = other === "col" ? "columns" : "rows";
+        return elimHint("X-Wing",
+          `Look at where the ${d} can go in ${L} ${a + 1} and ${b + 1}.`,
+          `In both ${L} ${a + 1} and ${b + 1}, the ${d} can only go in ${O} ${k1 + 1} and ${k2 + 1}: the four highlighted corners. Either way, the two ${d}s end up in ${O} ${k1 + 1} and ${k2 + 1}, one in each.`,
+          `So no other cell in ${O} ${k1 + 1} and ${k2 + 1} can be a ${d}.`,
+          [...lines[a].cells, ...lines[b].cells, ...cross.flatMap(u => u.cells)], corners, elim, d);
+      }
+    }
+  }
+
+  // 10) Nothing simple left: point at the cell with the fewest options.
+  let best = -1;
+  for (let i = 0; i < 81; i++) if (!v[i] && (best < 0 || popcount(cand[i]) < popcount(cand[best]))) best = i;
+  const opts = digitsOf(cand[best]), d = S.solution[best];
+  return { tech: "Trial & error", cand, steps: [
+    { text: `This is a tricky spot! Look at ${cellName(best)}: it can only be ${orList(opts)}.`, focus: [best], cands: true, area: [best] },
+    { text: `Pick one option and follow it through with notes. If it leads to a clash (a number with nowhere to go), it must be one of the others.`, focus: [best], cands: true, area: [best] },
+    { text: `Here the right answer is ${d}. Put a ${d} in ${cellName(best)}.`, focus: [best], select: best, digit: d },
+  ] };
+}
+
+let H = null;   // the open hint: { hint, step }
+function openHint() {
+  if (S.done || paused) return;
+  H = { hint: findHint(), step: 0 };
+  S.hints++;
+  showHintStep();
+}
+function showHintStep() {
+  const { hint, step } = H, st = hint.steps[step];
+  if (st.elimShow && !H.applied) {
+    // Make the elimination permanent for this game, and tidy the player's notes.
+    for (const [i, m] of hint.elim) {
+      const safe = m & ~(1 << S.solution[i]);   // never rule out the real answer
+      S.elim[i] |= safe; S.notes[i] &= ~safe;
+    }
+    H.applied = true;
+  }
+  if (st.select !== undefined) S.sel = st.select;
+  $("hpTech").textContent = hint.tech;
+  $("hpText").textContent = st.text;
+  $("hpDots").innerHTML = hint.steps.map((_, k) => `<i class="${k <= step ? "on" : ""}"></i>`).join("");
+  const last = step === hint.steps.length - 1;
+  $("hpMore").textContent = last ? "Got it" : step === 0 ? "Explain more" : "Show me";
+  document.querySelector(".app").classList.add("hinting");
+  save(); render();
+}
+function closeHint() {
+  if (!H) return;
+  H = null;
+  document.querySelector(".app").classList.remove("hinting");
+  render();
 }
 /* ---------- High scores (kept on the device, top 10 per level) ---------- */
 const SCORES_KEY = "sudoku4bubu.scores";
@@ -575,7 +877,12 @@ for (let i = 0; i < 81; i++) {
   const c = document.createElement("div");
   c.className = "cell" + (ROW[i] === 2 || ROW[i] === 5 ? " rb" : "") + (ROW[i] === 8 ? " lr" : "");
   c.setAttribute("role", "gridcell");
-  c.addEventListener("pointerdown", e => { e.preventDefault(); if (!paused) { S.sel = i; render(); } });
+  c.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    if (paused) return;
+    S.sel = i;
+    if (H) closeHint(); else render();
+  });
   boardEl.appendChild(c); cells.push(c);
 }
 for (let d = 1; d <= 9; d++) {
@@ -591,7 +898,11 @@ const fmt = s => { const h = (s / 3600) | 0, m = ((s % 3600) / 60) | 0, x = s % 
   return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0"); };
 
 function render() {
-  const sel = S.sel, selVal = sel >= 0 ? S.values[sel] : 0;
+  const sel = S.sel;
+  const st = H ? H.hint.steps[H.step] : null;
+  const hArea = new Set(st && st.area || []), hFocus = new Set(st && st.focus || []);
+  const hElim = new Map(st && st.elimShow ? H.hint.elim : []);
+  const selVal = st ? (st.digit || 0) : sel >= 0 ? S.values[sel] : 0;
   for (let i = 0; i < 81; i++) {
     const c = cells[i], v = S.values[i];
     const cls = ["cell"];
@@ -599,18 +910,27 @@ function render() {
     if (ROW[i] === 8) cls.push("lr");
     if (S.puzzle[i]) cls.push("given");
     if (v && v !== S.solution[i]) cls.push("wrong");
-    if (i === sel) cls.push("sel");
+    if (st) {
+      // While a hint is open, show only the hint's highlights.
+      if (selVal && v === selVal) cls.push("same");
+      else if (hArea.has(i)) cls.push("h-area");
+      if (hFocus.has(i)) cls.push("h-focus");
+      if (hElim.has(i)) cls.push("h-elim");
+    } else if (i === sel) cls.push("sel");
     else if (selVal && v === selVal) cls.push("same");
     else if (sel >= 0 && (ROW[i] === ROW[sel] || COL[i] === COL[sel] || BOX[i] === BOX[sel])) cls.push("peer");
     if (i === popCell) cls.push("pop");
     c.className = cls.join(" ");
+    // Hints that work with options show the real candidates in the highlighted cells.
+    const ghost = st && st.cands && !v && (hArea.has(i) || hFocus.has(i));
+    const mask = ghost ? (H.hint.cand[i] | (hElim.get(i) || 0)) : S.notes[i];
     if (v) {
       c.textContent = v;
-    } else if (S.notes[i]) {
-      let h = '<div class="notes">';
+    } else if (mask) {
+      let h = `<div class="notes${ghost ? " ghost" : ""}">`;
       for (let d = 1; d <= 9; d++) {
-        const on = S.notes[i] & (1 << d);
-        h += `<span class="${on && d === selVal ? "hit" : ""}">${on ? d : ""}</span>`;
+        const on = mask & (1 << d), x = (hElim.get(i) || 0) & (1 << d);
+        h += `<span class="${x ? "x" : on && d === selVal ? "hit" : ""}">${on ? d : ""}</span>`;
       }
       c.innerHTML = h + "</div>";
     } else c.textContent = "";
@@ -715,6 +1035,45 @@ function showScores(diff) {
   if (!$("scoresOverlay").classList.contains("show")) { closeOverlays(); openOverlay("scoresOverlay"); }
 }
 
+/* ---------- Technique guide, per difficulty ---------- */
+const LEVELS = Object.keys(DIFFS);
+const TECHS = [
+  { lvl: "easy", name: "Full house", text: "A row, column or box with just one empty cell: fill in the one number that's missing." },
+  { lvl: "easy", name: "Hidden single (box)", text: "Pick a number and a box. Cross out every cell that already sees that number in its row or column. If only one cell is left, that's where it goes." },
+  { lvl: "medium", name: "Hidden single (row & column)", text: "The same idea along a row or column: find the only cell where a number can still go." },
+  { lvl: "medium", name: "Naked single", text: "Look at one cell. If 8 of the 9 numbers already appear in its row, column and box, the last number is the answer." },
+  { lvl: "medium", name: "Using notes", text: "Turn on Notes and write the possible numbers into tricky cells. When a note is down to one number, you've found the answer." },
+  { lvl: "hard", name: "Pointing pair", text: "If, inside a box, a number can only go in one row (or column), it must be there. So rule it out of that row everywhere outside the box." },
+  { lvl: "hard", name: "Box/line reduction", text: "The reverse: if a number in a row (or column) can only go inside one box, rule it out of the rest of that box." },
+  { lvl: "hard", name: "Naked pair", text: "Two cells in the same row, column or box that can only be the same two numbers, e.g. {4,8} and {4,8}. Those numbers are taken, so remove them from the other cells there." },
+  { lvl: "expert", name: "Hidden pair", text: "Two numbers that fit only in the same two cells of a row, column or box. Those cells must hold them, so remove every other option from those two cells." },
+  { lvl: "expert", name: "Naked triple", text: "Three cells in a unit that together only use three numbers, e.g. {1,5}, {5,7} and {1,7}. Remove those numbers from the rest of the unit." },
+  { lvl: "expert", name: "X-Wing", text: "If a number fits in only two spots in each of two rows, and those spots share the same two columns, they form a rectangle. Rule that number out of those columns everywhere else." },
+  { lvl: "expert", name: "Trial & error", text: "Last resort: pick a cell with two options, try one with notes, and see if it leads to a clash. If it does, it's the other one." },
+];
+const LEVEL_TIPS = {
+  easy: "💡 Go number by number. Start with the number you can already see most often, then check every box for a spot where only it fits.",
+  medium: "💡 When scanning stops working, focus on single cells: count which numbers their row, column and box already use. Notes help here.",
+  hard: "💡 Keep your notes complete and tidy. Look for numbers stuck on one line inside a box, and for pairs of cells with the same two options.",
+  expert: "💡 Fill in all your notes first, then hunt for pairs, triples and X-Wings. Hint always points to the simplest next step.",
+};
+function showTechniques(diff) {
+  diff = diff || S.diff;
+  const tabs = $("techTabs"); tabs.innerHTML = "";
+  for (const [key, d] of Object.entries(DIFFS)) {
+    const b = document.createElement("button");
+    b.textContent = d.label; b.className = key === diff ? "on" : "";
+    b.setAttribute("role", "tab"); b.setAttribute("aria-selected", key === diff);
+    b.addEventListener("click", () => showTechniques(key));
+    tabs.appendChild(b);
+  }
+  $("techTip").textContent = LEVEL_TIPS[diff];
+  const upto = LEVELS.indexOf(diff);
+  $("techList").innerHTML = TECHS.filter(t => LEVELS.indexOf(t.lvl) <= upto)
+    .map(t => `<div><b>${t.name}${t.lvl === diff && diff !== "easy" ? " <em>NEW</em>" : ""}</b><span>${t.text}</span></div>`).join("");
+  if (!$("techOverlay").classList.contains("show")) { closeOverlays(); openOverlay("techOverlay"); }
+}
+
 /* ================================================================
    Wiring
    ================================================================ */
@@ -723,20 +1082,26 @@ $("scoresBtn").addEventListener("click", () => showScores());
 $("winNew").addEventListener("click", () => { closeOverlays(); showNewGame(); });
 $("undoBtn").addEventListener("click", undo);
 $("eraseBtn").addEventListener("click", erase);
-$("hintBtn").addEventListener("click", hint);
+$("hintBtn").addEventListener("click", openHint);
+$("hpClose").addEventListener("click", closeHint);
+$("hpMore").addEventListener("click", () => {
+  if (!H) return;
+  if (H.step < H.hint.steps.length - 1) { H.step++; showHintStep(); } else closeHint();
+});
+$("hpGuide").addEventListener("click", () => showTechniques());
 $("notesBtn").addEventListener("click", () => { notesMode = !notesMode; render(); });
 $("timerBtn").addEventListener("click", () => { if (!S.done) { paused = !paused; render(); } });
 $("resumeBtn").addEventListener("click", () => { paused = false; render(); });
 
 document.addEventListener("keydown", e => {
-  if (e.key === "Escape") { if (anyOverlay() && !$("winOverlay").classList.contains("show")) closeOverlays(); return; }
+  if (e.key === "Escape") { if (anyOverlay()) { if (!$("winOverlay").classList.contains("show")) closeOverlays(); } else closeHint(); return; }
   if (anyOverlay()) return;
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { e.preventDefault(); undo(); return; }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (/^[1-9]$/.test(e.key)) { input(+e.key); return; }
   if (e.key === "Backspace" || e.key === "Delete" || e.key === "0") { erase(); return; }
   if (e.key.toLowerCase() === "n") { notesMode = !notesMode; render(); return; }
-  if (e.key.toLowerCase() === "h") { hint(); return; }
+  if (e.key.toLowerCase() === "h") { if (H) $("hpMore").click(); else openHint(); return; }
   if (e.key === " ") { e.preventDefault(); if (!S.done) { paused = !paused; render(); } return; }
   const mv = { ArrowUp: -9, ArrowDown: 9, ArrowLeft: -1, ArrowRight: 1 }[e.key];
   if (mv && !paused) {
@@ -775,7 +1140,9 @@ $("welcomeMsg").textContent = GIFT.welcome + (GIFT.from ? `\n\n— ${GIFT.from}`
 
 const saved = load(STORE_KEY);
 if (saved && Array.isArray(saved.values) && saved.values.length === 81 && DIFFS[saved.diff]) {
-  S = saved; render();
+  S = saved;
+  if (!Array.isArray(S.elim)) S.elim = new Array(81).fill(0);   // games saved before smart hints
+  render();
 } else {
   newGame(load("sudoku4bubu.diff") || "easy");
 }
